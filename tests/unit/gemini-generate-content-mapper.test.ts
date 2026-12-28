@@ -1,4 +1,5 @@
 import { describe, expect, test } from "@rstest/core"
+import type { ContextItem } from "../../src/domain/llm/context"
 import { GeminiGenerateContentMapper } from "../../src/infrastructure/providers/gemini/gemini-generate-content-mapper"
 import { clockTool, params } from "./fixtures/conversation"
 
@@ -106,5 +107,38 @@ describe("GeminiGenerateContentMapper.toResponse", () => {
 		}).items
 
 		expect(items[0]).toMatchObject({ type: "tool_call", requestId: "", args: "{}" })
+	})
+})
+
+describe("GeminiGenerateContentMapper thought signatures", () => {
+	const answer = (parts: any[]) => mapper.toResponse({ candidates: [{ content: { role: "model", parts } }] }).items
+	const result = (requestId: string): ContextItem => ({
+		type: "tool_call_result",
+		requestId,
+		result: { type: "input_text", text: "noon" },
+	})
+	// A stored context is JSON, so the signature has to survive that too.
+	const sentBack = (items: ContextItem[]) =>
+		mapper
+			.toRequest(params({ context: { items: JSON.parse(JSON.stringify(items)) } }))
+			.contents.filter((content: any) => content.role === "model")
+
+	test("sends the signature of each step back with the call it came with", () => {
+		const first = { functionCall: { id: "a", name: "clock", args: {} }, thoughtSignature: "signature-a" }
+		const second = { functionCall: { id: "b", name: "clock", args: {} }, thoughtSignature: "signature-b" }
+
+		expect(sentBack([...answer([first]), result("a"), ...answer([second]), result("b")])).toEqual([
+			{ role: "model", parts: [first] },
+			{ role: "model", parts: [second] },
+		])
+	})
+
+	test("leaves parallel calls after the first without a signature, as Gemini sends them", () => {
+		const parts = [
+			{ functionCall: { id: "a", name: "clock", args: {} }, thoughtSignature: "signature-a" },
+			{ functionCall: { id: "b", name: "clock", args: {} } },
+		]
+
+		expect(sentBack([...answer(parts), result("a"), result("b")])).toEqual([{ role: "model", parts }])
 	})
 })

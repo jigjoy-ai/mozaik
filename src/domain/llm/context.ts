@@ -54,6 +54,8 @@ export interface ToolCallItem {
 	readonly requestId: string
 	readonly name: string
 	readonly args: string
+	// Gemini signs its tool calls and rejects a call that comes back without its signature.
+	readonly thoughtSignature?: string
 }
 
 export interface ToolCallResultItem {
