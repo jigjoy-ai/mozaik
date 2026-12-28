@@ -81,6 +81,7 @@ export class GeminiGenerateContentMapper {
 				}
 				this.addPart(contents, "model", {
 					functionCall: { id: toolCallRequest.requestId, name: toolCallRequest.name, args },
+					thoughtSignature: toolCallRequest.thoughtSignature,
 				})
 				continue
 			}
@@ -163,6 +164,7 @@ export class GeminiGenerateContentMapper {
 					requestId: part.functionCall.id ?? "",
 					name: part.functionCall.name,
 					args: JSON.stringify(part.functionCall.args ?? {}),
+					thoughtSignature: part.thoughtSignature,
 				})
 			}
 		}
